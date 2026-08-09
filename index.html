@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<!--
+  Custom WebGL page for Project Echo.
+
+  Written rather than using a built-in template because this Unity install ships
+  none: the WebGL module contains no WebGLTemplates folder at all, so the default
+  setting points at a path that does not exist and the build fails outright.
+
+  Owning the page is the better outcome anyway - the loading screen is black, which
+  matches a game that opens on a black screen, and there is a place to say the one
+  thing a browser build has to say: click before the mouse will work.
+
+  Unity substitutes the triple-brace macros below at build time. Never write an empty
+  one anywhere in this file, not even inside a comment: the preprocessor evaluates every
+  macro it finds regardless of context, and an empty one fails the entire build. The
+  first version of this comment contained one, and that is exactly what happened.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>ProjectEcho</title>
+    <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        background: #05060a;
+        color: #d5d8e0;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        overflow: hidden;
+      }
+
+      #shell {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      /* The canvas fills the window. Unity renders at this element's size. */
+      #unity-canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        background: #05060a;
+      }
+
+      #loading {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        background: #05060a;
+        transition: opacity 0.6s ease;
+      }
+
+      #loading.done {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      #title {
+        font-size: 13px;
+        letter-spacing: 0.42em;
+        text-transform: uppercase;
+        color: #6d7484;
+      }
+
+      #bar {
+        width: 220px;
+        height: 2px;
+        background: #191d26;
+        overflow: hidden;
+      }
+
+      #fill {
+        height: 100%;
+        width: 0%;
+        background: #b84a2a;
+        transition: width 0.2s ease;
+      }
+
+      #hint {
+        font-size: 12px;
+        color: #4a505d;
+        min-height: 1.2em;
+      }
+
+      /* Shown once loaded: the pointer lock the game needs can only be taken
+         inside a user gesture, so the first click is not optional. */
+      #click-note {
+        position: fixed;
+        bottom: 22px;
+        left: 0;
+        right: 0;
+        text-align: center;
+        font-size: 12px;
+        letter-spacing: 0.14em;
+        color: #5b6270;
+        transition: opacity 0.5s ease;
+      }
+
+      #click-note.hidden {
+        opacity: 0;
+      }
+
+      #error {
+        position: fixed;
+        inset: 0;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: 24px;
+        background: #05060a;
+        text-align: center;
+      }
+
+      #error code {
+        display: block;
+        max-width: 700px;
+        font-size: 12px;
+        color: #8a2f22;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="shell">
+      <canvas id="unity-canvas" width="1280" height="720" tabindex="-1"></canvas>
+    </div>
+
+    <div id="loading">
+      <div id="title">ProjectEcho</div>
+      <div id="bar"><div id="fill"></div></div>
+      <div id="hint">loading</div>
+    </div>
+
+    <div id="click-note" class="hidden">click to take control</div>
+
+    <div id="error">
+      <div id="title">failed to start</div>
+      <code id="error-text"></code>
+    </div>
+
+    <script src="Build/WebGL.loader.js"></script>
+    <script>
+      const canvas = document.querySelector("#unity-canvas");
+      const loading = document.querySelector("#loading");
+      const fill = document.querySelector("#fill");
+      const hint = document.querySelector("#hint");
+      const clickNote = document.querySelector("#click-note");
+
+      function showError(message) {
+        document.querySelector("#loading").style.display = "none";
+        document.querySelector("#error").style.display = "flex";
+        document.querySelector("#error-text").textContent = message;
+      }
+
+      const config = {
+        dataUrl: "Build/WebGL.data.unityweb",
+        frameworkUrl: "Build/WebGL.framework.js.unityweb",
+        codeUrl: "Build/WebGL.wasm.unityweb",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "DefaultCompany",
+        productName: "ProjectEcho",
+        productVersion: "1.0",
+        showBanner: (message, type) => {
+          if (type === "error") showError(message);
+        },
+      };
+
+      createUnityInstance(canvas, config, (progress) => {
+        const percent = Math.round(progress * 100);
+        fill.style.width = percent + "%";
+        hint.textContent = percent < 100 ? "loading " + percent + "%" : "starting";
+      })
+        .then(() => {
+          loading.classList.add("done");
+          clickNote.classList.remove("hidden");
+
+          // The note has done its job the moment the player clicks.
+          canvas.addEventListener(
+            "pointerdown",
+            () => clickNote.classList.add("hidden"),
+            { once: true }
+          );
+
+          // Keyboard input goes nowhere until the canvas has focus.
+          canvas.focus();
+        })
+        .catch((message) => showError(message));
+    </script>
+  </body>
+</html>
